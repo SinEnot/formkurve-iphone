@@ -40,4 +40,15 @@ targets:
             CFBundleTypeRole: Editor
             LSHandlerRank: Alternate
             LSItemContentTypes: [public.json]
-    scheme: {}
+    scheme:
+      testTargets: [FormkurveUITests]
+  FormkurveUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Formkurve
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.formkurve.training.tests
+        GENERATE_INFOPLIST_FILE: YES

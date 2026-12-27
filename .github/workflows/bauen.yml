@@ -44,27 +44,39 @@ jobs:
           cp -R /tmp/bau/Build/Products/Release-iphoneos/Formkurve.app /tmp/paket/Payload/
           (cd /tmp/paket && zip -qry /tmp/Formkurve.ipa Payload)
 
-      - name: Im Simulator starten und Bild machen
-        continue-on-error: true
-        timeout-minutes: 15
-        run: |
-          xcodebuild -project Formkurve.xcodeproj -scheme Formkurve -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/sim CODE_SIGNING_ALLOWED=NO build > /tmp/sim.log 2>&1
-          GERAET=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r, l in sorted(json.load(sys.stdin)['devices'].items(), reverse=True) if 'iOS' in r for d in l if 'iPhone' in d['name']))")
-          xcrun simctl boot "$GERAET"
-          xcrun simctl bootstatus "$GERAET"
-          xcrun simctl install "$GERAET" /tmp/sim/Build/Products/Debug-iphonesimulator/Formkurve.app
-          xcrun simctl launch "$GERAET" de.formkurve.training
-          sleep 12
-          xcrun simctl io "$GERAET" screenshot /tmp/Startbild.png
-          xcrun simctl spawn "$GERAET" launchctl list | grep -q de.formkurve.training
-
       - name: App bereitstellen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          DATEIEN=(/tmp/Formkurve.ipa)
-          if [ -f /tmp/Startbild.png ]; then DATEIEN+=(/tmp/Startbild.png); fi
-          gh release create "bau-${{ github.run_number }}" "${DATEIEN[@]}" --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+          gh release create "bau-${{ github.run_number }}" /tmp/Formkurve.ipa --repo "${{ github.repository }}" --target "${{ github.sha }}" \
             --title "Formkurve, Bau ${{ github.run_number }}" --notes "Lade Formkurve.ipa herunter und installiere sie mit Sideloadly."
           echo "Fertig. Du findest Formkurve.ipa rechts auf der Startseite des Projekts unter Releases." >> "$GITHUB_STEP_SUMMARY"
+
+  oberflaeche:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - name: App im Simulator bedienen
+        run: |
+          brew install xcodegen > /dev/null
+          xcodegen generate
+          GERAET=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r, l in sorted(json.load(sys.stdin)['devices'].items(), reverse=True) if 'iOS' in r for d in l if 'iPhone' in d['name']))")
+          xcrun simctl boot "$GERAET"
+          xcrun simctl bootstatus "$GERAET" > /dev/null
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          set +e
+          xcodebuild test -project Formkurve.xcodeproj -scheme Formkurve -destination "id=$GERAET" -derivedDataPath /tmp/sim CODE_SIGNING_ALLOWED=NO > /tmp/test.log 2>&1
+          ERGEBNIS=$?
+          grep -E "error:|Test Case.*(passed|failed)|crashed|Fatal" /tmp/test.log | sort -u | tee -a "$GITHUB_STEP_SUMMARY"
+          [ $ERGEBNIS -eq 0 ] || tail -n 25 /tmp/test.log
+          exit $ERGEBNIS
+      - name: Bilder bereitstellen
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd /tmp/bilder && for b in *.png; do sips -Z 1100 "$b" > /dev/null; done
+          zip -q /tmp/Bilder.zip *.png
+          gh release create "test-${{ github.run_number }}" /tmp/Bilder.zip --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease \
+            --title "Testbilder ${{ github.run_number }} (nicht installieren)" --notes "Bilder aus dem automatischen Test der Oberfläche."
