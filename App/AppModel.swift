@@ -202,7 +202,10 @@ final class AppModel {
             // War die App gesperrt, kam der Hinweis schon als Mitteilung.
             if let end = r.end, now.timeIntervalSince(end) < 2, library.settings.sound { sound.play(.done) }
         }
-        if l.workout.isCardio, l.watch.running, var moved = live, moved.advance(now) > 0 {
+        guard l.workout.isCardio, l.watch.running else { return }
+        var moved = l
+        moved.rest = live?.rest
+        if moved.advance(now) > 0 {
             live = moved
             storeLive()
             if library.settings.sound { sound.play(moved.segment >= moved.workout.segments.count ? .done : .change) }

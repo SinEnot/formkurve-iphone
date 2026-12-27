@@ -28,7 +28,8 @@ jobs:
           if ! xcodebuild -project Formkurve.xcodeproj -scheme Formkurve -configuration Release -sdk iphoneos \
               -destination 'generic/platform=iOS' -derivedDataPath /tmp/bau CODE_SIGNING_ALLOWED=NO build > /tmp/bau.log 2>&1; then
             (grep -E "error:" /tmp/bau.log || true) | sort -u | tee /tmp/fehler.txt
-            tail -n 40 /tmp/bau.log
+            grep -nE -A3 "While |Stack dump|ownership|Function:" /tmp/bau.log | cut -c1-400 | head -40 | tee -a /tmp/fehler.txt
+            tail -n 20 /tmp/bau.log
             {
               echo "## Der Bau hat nicht geklappt"
               echo "Schick Claude diesen Text:"
