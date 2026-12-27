@@ -1,0 +1,68 @@
+name: iPhone-App bauen
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bauen:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Logik prüfen
+        run: |
+          swiftc -swift-version 5 Kern/*.swift Tests/main.swift -o /tmp/pruefung
+          /tmp/pruefung "$PWD"
+
+      - name: App bauen
+        run: |
+          set -o pipefail
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -version
+          if ! xcodebuild -project Formkurve.xcodeproj -scheme Formkurve -configuration Release -sdk iphoneos \
+              -destination 'generic/platform=iOS' -derivedDataPath /tmp/bau CODE_SIGNING_ALLOWED=NO build > /tmp/bau.log 2>&1; then
+            grep -E "error:" /tmp/bau.log | sort -u | tee /tmp/fehler.txt
+            {
+              echo "## Der Bau hat nicht geklappt"
+              echo "Schick Claude diesen Text:"
+              echo '```'
+              sed "s#$PWD/##g" /tmp/fehler.txt
+              tail -n 15 /tmp/bau.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          mkdir -p /tmp/paket/Payload
+          cp -R /tmp/bau/Build/Products/Release-iphoneos/Formkurve.app /tmp/paket/Payload/
+          (cd /tmp/paket && zip -qry /tmp/Formkurve.ipa Payload)
+
+      - name: Im Simulator starten und Bild machen
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          xcodebuild -project Formkurve.xcodeproj -scheme Formkurve -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/sim CODE_SIGNING_ALLOWED=NO build > /tmp/sim.log 2>&1
+          GERAET=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r, l in sorted(json.load(sys.stdin)['devices'].items(), reverse=True) if 'iOS' in r for d in l if 'iPhone' in d['name']))")
+          xcrun simctl boot "$GERAET"
+          xcrun simctl bootstatus "$GERAET"
+          xcrun simctl install "$GERAET" /tmp/sim/Build/Products/Debug-iphonesimulator/Formkurve.app
+          xcrun simctl launch "$GERAET" de.formkurve.training
+          sleep 12
+          xcrun simctl io "$GERAET" screenshot /tmp/Startbild.png
+          xcrun simctl spawn "$GERAET" launchctl list | grep -q de.formkurve.training
+
+      - name: App bereitstellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DATEIEN=(/tmp/Formkurve.ipa)
+          if [ -f /tmp/Startbild.png ]; then DATEIEN+=(/tmp/Startbild.png); fi
+          gh release create "bau-${{ github.run_number }}" "${DATEIEN[@]}" --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "Formkurve, Bau ${{ github.run_number }}" --notes "Lade Formkurve.ipa herunter und installiere sie mit Sideloadly."
+          echo "Fertig. Du findest Formkurve.ipa rechts auf der Startseite des Projekts unter Releases." >> "$GITHUB_STEP_SUMMARY"
