@@ -101,7 +101,7 @@ final class Bedienung: XCTestCase {
         search.typeText("Bankdr")
         tap(app.staticTexts["Bankdrücken"].firstMatch, "Bankdrücken")
         tap(app.staticTexts["Kurzhantel-Bankdrücken"].firstMatch, "Kurzhantel-Bankdrücken")
-        tap(app.buttons["Hinzufügen (2)"].firstMatch, "Hinzufügen (2)")
+        tap(app.buttons["2 Übungen hinzufügen"].firstMatch, "2 Übungen hinzufügen")
         shot("41-editor")
         tap(app.staticTexts["Bankdrücken"].firstMatch, "Bankdrücken im Editor")
         let weight = app.textFields["Gewicht in kg"].firstMatch

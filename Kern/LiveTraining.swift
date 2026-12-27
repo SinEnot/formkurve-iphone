@@ -58,10 +58,20 @@ struct LiveTraining: Codable {
         live[item][set].done = done
         current = item
         rest = nil
+        if done { carryWeight(item, set) }
         guard done, let next = nextStep else { return }
         let seconds = steps.first { $0.item == item && $0.set == set }?.rest ?? 0
         current = next.item
         if seconds > 0 { rest = Countdown(seconds: Double(seconds), now: now) }
+    }
+
+    /// Trägt das Gewicht in die folgenden Sätze derselben Art ein, wenn dort noch keins steht.
+    private mutating func carryWeight(_ item: Int, _ set: Int) {
+        let from = live[item][set]
+        guard from.weight > 0 else { return }
+        for n in live[item].indices where n > set && !live[item][n].done && live[item][n].weight == 0 && live[item][n].target.type == from.target.type {
+            live[item][n].weight = from.weight
+        }
     }
 
     mutating func addSet(_ item: Int) {

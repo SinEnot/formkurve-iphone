@@ -53,6 +53,7 @@ jobs:
           echo "Fertig. Du findest Formkurve.ipa rechts auf der Startseite des Projekts unter Releases." >> "$GITHUB_STEP_SUMMARY"
 
   oberflaeche:
+    needs: bauen
     runs-on: macos-15
     timeout-minutes: 45
     steps:

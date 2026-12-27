@@ -372,7 +372,7 @@ struct FinishSheet: View {
             .navigationTitle("Training abschließen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Weiter trainieren") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Zurück") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Speichern") {
                         hideKeyboard()

@@ -175,8 +175,12 @@ struct ExercisePicker: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                if multiple {
-                    ToolbarItem(placement: .confirmationAction) { Button("Hinzufügen (\(chosen.count))") { done(chosen); dismiss() }.disabled(chosen.isEmpty) }
+            }
+            // Unten statt oben, weil iOS die obere Leiste beim Suchen ausblendet.
+            .safeAreaInset(edge: .bottom) {
+                if !chosen.isEmpty {
+                    Button(chosen.count == 1 ? "1 Übung hinzufügen" : "\(chosen.count) Übungen hinzufügen") { done(chosen); dismiss() }
+                        .buttonStyle(BigButton()).padding(12).background(.regularMaterial)
                 }
             }
         }

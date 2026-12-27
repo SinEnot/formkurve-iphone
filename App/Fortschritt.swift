@@ -23,8 +23,8 @@ struct ProgressPage: View {
                 case 0: StrengthProgress(days: $days)
                 case 1: VolumeProgress()
                 case 2: BodyProgress(days: $days)
-                case 3: RecordList()
-                default: HistoryList()
+                case 3: Section { RecordList() }
+                default: Section { HistoryList() }
                 }
             }
             .navigationTitle("Fortschritt")
@@ -130,11 +130,13 @@ struct VolumeProgress: View {
 
     private func bars(_ title: String, _ total: Statistik.Total, _ color: Color, _ format: @escaping (Double) -> String) -> some View {
         let points = Statistik.weekly(model.library.sessions, total, weeks: 12)
+        let top = max(4, (points.map(\.value).max() ?? 0) * 1.1)
         return Section(title) {
             Chart(points) { p in
                 BarMark(x: .value("Woche", p.day.short), y: .value(title, p.value)).foregroundStyle(p.day == Tag.today.monday ? color : color.opacity(0.55)).cornerRadius(4)
             }
-            .chartXAxis { AxisMarks(values: points.enumerated().filter { $0.offset % 3 == 2 }.map(\.element.day.short)) { _ in AxisValueLabel() } }
+            .chartYScale(domain: 0...top)
+            .chartXAxis { AxisMarks(values: points.enumerated().filter { $0.offset % 3 == 1 }.map(\.element.day.short)) { _ in AxisValueLabel() } }
             .chartYAxis {
                 AxisMarks { mark in
                     AxisGridLine()
@@ -160,12 +162,14 @@ struct BodyProgress: View {
         }
         .sheet(isPresented: $add) { WeightSheet() }
         Section("Körpergewicht") { LinePlot(points: points, format: { model.weight($0) }, color: .blue) }
-        Section("Einträge") {
+        if !model.library.weights.isEmpty {
+            Section("Einträge") {
             ForEach(Array(model.library.weights.reversed().prefix(60))) { w in LabeledContent(Tag(w.date)?.long ?? w.date, value: model.weight(w.kg)) }
                 .onDelete { rows in
                     let list = Array(model.library.weights.reversed().prefix(60)), dates = Set(rows.map { list[$0].date })
                     model.change { $0.weights.removeAll { dates.contains($0.date) } }
                 }
+            }
         }
     }
 }

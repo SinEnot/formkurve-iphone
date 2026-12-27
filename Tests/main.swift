@@ -89,7 +89,9 @@ check(live.rest == nil && live.nextStep == nil && live.doneSets == 3, "Ende ohne
 live.complete(1, 0, done: false)
 check(live.nextStep == Step(item: 1, set: 0, rest: 30), "Haken entfernt")
 live = LiveTraining(work, now: t0) { _ in [] }
+live.live[0][0].weight = 40
 live.complete(0, 0, now: t0)
+check(live.live[0][1].weight == 40 && live.live[1][0].weight == 0, "Gewicht für die nächsten Sätze")
 live.replace(0, with: "db_bench", previous: [SetResult(exerciseId: "db_bench", weight: 30)])
 check(live.items.map(\.exerciseId) == ["bench", "db_bench", "squat"] && live.live.map(\.count) == [1, 1, 1] && live.live[1][0].weight == 30 && live.isConsistent, "Ersetzen behält erledigte Sätze")
 live.addExercise(inhalt.exercises.first { $0.id == "plank" }!, unit: "kg")
