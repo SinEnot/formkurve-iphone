@@ -92,8 +92,9 @@ final class AppModel {
     func find(_ id: String) -> Exercise? { lookup[id] }
 
     var exercises: [Exercise] {
-        _ = library.exercises
-        return lookup.values.filter { !$0.archived }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        let own = library.exercises, ids = Set(own.map(\.id))
+        let all = own + inhalt.exercises.filter { !ids.contains($0.id) }
+        return all.filter { !$0.archived }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     func save(_ e: Exercise) {
